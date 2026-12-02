@@ -25,6 +25,7 @@ from src.workflow_ui import technical_form, get_detail_map, get_milestones, over
 from src.ui import icon, metric_card, CSS
 from src.backup_ui import backup_page
 from src.admin_ui import admin_panel
+from src.project_settings import rename_project
 
 st.set_page_config(page_title="CronogramaObras Cloud", page_icon=Image.open(Path(__file__).parent / "assets/cronograma-favicon.png"), layout="wide", initial_sidebar_state="expanded")
 
@@ -568,6 +569,29 @@ def comments(project_id,task,team,can_edit):
         except Exception as exc:fail(exc)
 
 
+def project_name_settings(project, can_edit):
+    """Renomeia o empreendimento ativo no cronograma sem recriar seus registros."""
+    if not can_edit:
+        return
+    with st.expander('✏️ Alterar nome do empreendimento', expanded=False):
+        st.caption('O nome será atualizado no cabeçalho e na lista Empreendimento ativo para todos os usuários. O cronograma e os anexos serão preservados.')
+        with st.form('rename_project_' + project['id']):
+            new_name = st.text_input('Nome do empreendimento', value=project['title'], max_chars=180)
+            save_name = st.form_submit_button('Salvar novo nome', type='primary')
+        if save_name:
+            try:
+                saved = rename_project(current_client(), project['id'], new_name)
+                if saved['title'] == project['title']:
+                    st.info('O nome permanece o mesmo.')
+                else:
+                    st.success('Nome do empreendimento atualizado com sucesso.')
+                    st.rerun()
+            except (ValueError, PermissionError) as exc:
+                st.warning(str(exc))
+            except Exception as exc:
+                fail(exc, 'Não foi possível renomear o empreendimento')
+
+
 def execution_schedule(stages,tasks):
     st.subheader('Planejamento físico · Gantt')
     stage_names={s['id']:s['name'] for s in stages}
@@ -718,7 +742,7 @@ def run():
             +icon('building','#79dfd4',34)+'<div><div style="font-size:1.25rem;font-weight:800">CronogramaObras</div>'
             '<div style="font-size:.73rem;color:#a4c5d0">Cloud · Gestão de empreendimentos</div></div></div>',
             unsafe_allow_html=True)
-        st.caption('Versão 0.2.0 · Tarefas simplificadas · KML 0.1.9')
+        st.caption('Versão 0.2.1 · Renomear empreendimento · KML 0.1.9')
         st.caption('Perfil: '+{'admin':'Administrador','standard':'Padrão','viewer':'Visualizador'}[myrole])
         if st.button('Sair da conta',use_container_width=True):
             try:current_client().auth.sign_out()
@@ -789,7 +813,9 @@ def run():
         except Exception as exc:
             fail(exc,'Verifique se a atualização das tabelas técnicas foi aplicada no Supabase')
     elif page=='Quadro de tarefas':kanban(project_id,stages,tasks,docs,can_edit,team,is_admin)
-    elif page=='Cronograma':execution_schedule(stages,tasks)
+    elif page=='Cronograma':
+        project_name_settings(project, can_edit)
+        execution_schedule(stages,tasks)
     elif page=='Financeiro':finance_dashboard(tasks,entries)
     elif page=='Documentos':all_documents(project_id,stages,tasks,docs)
     elif page=='Equipe':team_management(myrole,team)
