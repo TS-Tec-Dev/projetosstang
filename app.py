@@ -27,7 +27,7 @@ from src.backup_ui import backup_page
 from src.admin_ui import admin_panel
 from src.project_settings import update_project_details
 
-st.set_page_config(page_title="CronogramaObras Cloud", page_icon=Image.open(Path(__file__).parent / "assets/cronograma-favicon.png"), layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="CronogramaObras Cloud", page_icon=Image.open(Path(__file__).parent / "assets/cronograma-favicon.png"), layout="wide", initial_sidebar_state="locked")
 
 STATUS = ["A fazer", "Em andamento", "Em aprovação", "Concluída", "Bloqueada"]
 PRIORITY = ["Baixa", "Normal", "Alta", "Urgente"]
@@ -777,7 +777,7 @@ def run():
             +icon('building','#79dfd4',34)+'<div><div style="font-size:1.25rem;font-weight:800">CronogramaObras</div>'
             '<div style="font-size:.73rem;color:#a4c5d0">Cloud · Gestão de empreendimentos</div></div></div>',
             unsafe_allow_html=True)
-        st.caption('Versão 0.2.4 · Cadastro completo no cabeçalho · KML 0.1.9')
+        st.caption('Versão 0.2.5 · Menu lateral fixo · KML 0.1.9')
         st.caption('Perfil: '+{'admin':'Administrador','standard':'Padrão','viewer':'Visualizador'}[myrole])
         if st.button('Sair da conta',use_container_width=True):
             try:current_client().auth.sign_out()
