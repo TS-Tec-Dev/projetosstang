@@ -25,7 +25,7 @@ from src.workflow_ui import technical_form, get_detail_map, get_milestones, over
 from src.ui import icon, metric_card, CSS
 from src.backup_ui import backup_page
 from src.admin_ui import admin_panel
-from src.project_settings import rename_project
+from src.project_settings import update_project_details
 
 st.set_page_config(page_title="CronogramaObras Cloud", page_icon=Image.open(Path(__file__).parent / "assets/cronograma-favicon.png"), layout="wide", initial_sidebar_state="expanded")
 
@@ -119,26 +119,41 @@ def date_value(text,fallback=None):
     except Exception:return fallback or date.today()
 
 
-@st.dialog("Alterar nome do empreendimento", width="small")
-def edit_project_name_dialog(project):
-    """Janela de edição acionada pelo lápis do cabeçalho."""
-    st.caption('Altere apenas o nome. Tarefas, documentos, valores e cronogramas permanecem vinculados ao mesmo empreendimento.')
-    with st.form('header_rename_project_' + str(project['id'])):
-        title = st.text_input('Nome do empreendimento', value=project['title'], max_chars=180)
-        save = st.form_submit_button('Salvar novo nome', type='primary', use_container_width=True)
+@st.dialog('Editar dados do empreendimento', width='large')
+def edit_project_details_dialog(project):
+    """Edição concentrada no lápis do cabeçalho, com RLS de Administrador/Padrão."""
+    st.caption('Edite os dados cadastrais. Tarefas, etapas, documentos, finanças e KML não serão alterados.')
+    initial_start = date_value(project.get('start_date'))
+    initial_target = date_value(project.get('target_date'), initial_start + timedelta(days=180))
+    with st.form('header_edit_project_' + str(project['id'])):
+        title = st.text_input('Nome do empreendimento *', value=project['title'], max_chars=180)
+        a,b = st.columns(2)
+        with a:
+            client_name = st.text_input('Cliente / empresa', value=project.get('client_name') or '')
+            location = st.text_input('Município / endereço de referência', value=project.get('location') or '')
+            start_date = st.date_input('Data de início', value=initial_start, format='DD/MM/YYYY')
+        with b:
+            no_target = st.checkbox('Sem previsão de conclusão definida', value=not bool(project.get('target_date')))
+            target_date = st.date_input('Previsão de conclusão', value=initial_target, format='DD/MM/YYYY',
+                                        help='Desmarque a opção acima para utilizar esta data.')
+            st.caption('As datas são exibidas no formato brasileiro (DD/MM/AAAA).')
+        description = st.text_area('Descrição do escopo', value=project.get('description') or '', height=115)
+        save = st.form_submit_button('Salvar alterações', type='primary', use_container_width=True)
     if save:
         try:
-            updated = rename_project(current_client(), project['id'], title)
-            if updated['title'] == project['title']:
-                st.info('O nome já está atualizado.')
-            else:
-                st.session_state['project_rename_notice'] = updated['title']
-                # Faz recarregar também a lista "Empreendimento ativo" no menu lateral.
-                st.rerun()
+            updated = update_project_details(
+                current_client(), project['id'], title=title,
+                client_name=client_name, location=location,
+                description=description, start_date=start_date,
+                target_date=None if no_target else target_date,
+            )
+            st.session_state['project_edit_notice'] = updated['title']
+            # Atualiza cabeçalho, seleção de empreendimentos e dashboards imediatamente.
+            st.rerun()
         except (ValueError, PermissionError) as exc:
             st.warning(str(exc))
         except Exception as exc:
-            fail(exc, 'Não foi possível alterar o nome do empreendimento')
+            fail(exc, 'Não foi possível atualizar os dados do empreendimento')
 
 
 def top_banner(project, can_edit=False):
@@ -159,8 +174,8 @@ def top_banner(project, can_edit=False):
                 with heading:
                     st.markdown('<div class="co-project-name">'+escape(project['title'])+'</div>', unsafe_allow_html=True)
                 with pencil:
-                    if st.button('✎', key='co_edit_project_title', help='Editar nome do empreendimento', type='secondary'):
-                        edit_project_name_dialog(project)
+                    if st.button('✎', key='co_edit_project_title', help='Editar dados do empreendimento', type='secondary'):
+                        edit_project_details_dialog(project)
             else:
                 st.markdown('<div class="co-project-name">'+escape(project['title'])+'</div>', unsafe_allow_html=True)
             st.markdown('<div class="co-project-subtitle">'+
@@ -762,7 +777,7 @@ def run():
             +icon('building','#79dfd4',34)+'<div><div style="font-size:1.25rem;font-weight:800">CronogramaObras</div>'
             '<div style="font-size:.73rem;color:#a4c5d0">Cloud · Gestão de empreendimentos</div></div></div>',
             unsafe_allow_html=True)
-        st.caption('Versão 0.2.3 · Cabeçalho sem barra superior · KML 0.1.9')
+        st.caption('Versão 0.2.4 · Cadastro completo no cabeçalho · KML 0.1.9')
         st.caption('Perfil: '+{'admin':'Administrador','standard':'Padrão','viewer':'Visualizador'}[myrole])
         if st.button('Sair da conta',use_container_width=True):
             try:current_client().auth.sign_out()
@@ -824,8 +839,8 @@ def run():
     can_edit=myrole in ('admin','standard')
     is_admin=myrole=='admin'
     top_banner(project, can_edit=can_edit)
-    if st.session_state.get('project_rename_notice'):
-        st.success('Nome atualizado: ' + str(st.session_state.pop('project_rename_notice')))
+    if st.session_state.get('project_edit_notice'):
+        st.success('Dados atualizados: ' + str(st.session_state.pop('project_edit_notice')))
     if page=='Dashboard':dashboard(project,stages,tasks,entries,docs)
     elif page=='Etapas':
         try:
