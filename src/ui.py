@@ -100,6 +100,41 @@ h2{font-size:1.53rem!important;}
 [data-testid="stTabs"] button[role="tab"]{font-size:.92rem;font-weight:650;}
 .stButton button, .stDownloadButton button{border-radius:10px!important;min-height:39px!important;font-weight:650!important;}
 .stButton button[kind="primary"],.stDownloadButton button[kind="primary"]{background:var(--co-teal)!important;border-color:var(--co-teal)!important;color:#fff!important;}
+/* Cabeçalho editável: preserva o gradiente da versão anterior.
+   O botão-lápis é um widget Streamlit com controle de permissão, nunca HTML JS. */
+.st-key-co_project_header{
+  background:linear-gradient(110deg,#0f2d3d,#12676b);
+  border-radius:20px;
+  padding:22px 26px;
+  margin-bottom:18px;
+  box-shadow:0 8px 24px #12304113;
+}
+.st-key-co_project_header .co-project-name{
+  color:#fff!important;font-size:1.75rem;font-weight:790;
+  line-height:1.24;overflow-wrap:anywhere;
+}
+.st-key-co_project_header .co-project-subtitle{
+  color:#c7e6e8!important;font-size:.88rem;margin-top:6px;
+}
+.st-key-co_project_header .stButton button{
+  width:36px!important;height:35px!important;min-height:35px!important;
+  min-width:36px!important;padding:0!important;
+  background:rgba(255,255,255,.13)!important;
+  border:1px solid rgba(255,255,255,.35)!important;
+  color:#fff!important;border-radius:10px!important;
+  font-size:1.24rem!important;font-weight:700!important;
+}
+.st-key-co_project_header .stButton button:hover{
+  background:#d1f9f4!important;color:#0f4850!important;
+}
+.st-key-co_project_header [data-testid="stVerticalBlock"]{
+  gap:.3rem!important;
+}
+@media(max-width:680px){
+ .st-key-co_project_header{padding:17px 15px;}
+ .st-key-co_project_header .co-project-name{font-size:1.27rem;}
+ .st-key-co_project_header .co-project-subtitle{font-size:.76rem;}
+}
 .co-banner{display:flex;gap:20px;align-items:center;background:linear-gradient(110deg,#0f2d3d,#12676b);color:#fff!important;border-radius:20px;padding:24px 28px;margin-bottom:18px;box-shadow:0 8px 24px #12304113;}
 .co-banner h1{margin:0!important;color:#fff!important;font-size:1.75rem!important;}
 .co-banner p{margin:5px 0 0;color:#c7e6e8!important;font-size:.88rem;}

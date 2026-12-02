@@ -119,12 +119,55 @@ def date_value(text,fallback=None):
     except Exception:return fallback or date.today()
 
 
-def top_banner(project):
-    st.markdown('<div class="co-banner">'+icon('building','#d1f9f4',45)+
-        '<div><h1>'+escape(project['title'])+'</h1><p>'+escape(project.get('location') or 'Local a definir')+
-        ' &nbsp; · &nbsp; '+escape(project.get('client_name') or 'Empresa não informada')+
-        ' &nbsp; · &nbsp; Previsão '+escape(pretty_date(project.get('target_date')))+
-        '</p></div></div>',unsafe_allow_html=True)
+@st.dialog("Alterar nome do empreendimento", width="small")
+def edit_project_name_dialog(project):
+    """Janela de edição acionada pelo lápis do cabeçalho."""
+    st.caption('Altere apenas o nome. Tarefas, documentos, valores e cronogramas permanecem vinculados ao mesmo empreendimento.')
+    with st.form('header_rename_project_' + str(project['id'])):
+        title = st.text_input('Nome do empreendimento', value=project['title'], max_chars=180)
+        save = st.form_submit_button('Salvar novo nome', type='primary', use_container_width=True)
+    if save:
+        try:
+            updated = rename_project(current_client(), project['id'], title)
+            if updated['title'] == project['title']:
+                st.info('O nome já está atualizado.')
+            else:
+                st.session_state['project_rename_notice'] = updated['title']
+                # Faz recarregar também a lista "Empreendimento ativo" no menu lateral.
+                st.rerun()
+        except (ValueError, PermissionError) as exc:
+            st.warning(str(exc))
+        except Exception as exc:
+            fail(exc, 'Não foi possível alterar o nome do empreendimento')
+
+
+def top_banner(project, can_edit=False):
+    """Cabeçalho principal com edição no lápis ao lado do título."""
+    with st.container(key='co_project_header'):
+        symbol, headline = st.columns([0.55, 11.45], vertical_alignment='center', gap='small')
+        with symbol:
+            st.markdown(icon('building', '#d1f9f4', 43), unsafe_allow_html=True)
+        with headline:
+            if can_edit:
+                # Dimensionamento proporcional ao título, para aproximar o lápis
+                # do fim do nome sem deslocá-lo para a extremidade do banner.
+                title_width = min(8.6, max(1.65, 0.74 + len(project['title']) * 0.125))
+                heading, pencil, _ = st.columns(
+                    [title_width, 0.49, max(1.0, 11.5 - title_width - 0.49)],
+                    vertical_alignment='center', gap='small'
+                )
+                with heading:
+                    st.markdown('<div class="co-project-name">'+escape(project['title'])+'</div>', unsafe_allow_html=True)
+                with pencil:
+                    if st.button('✎', key='co_edit_project_title', help='Editar nome do empreendimento', type='secondary'):
+                        edit_project_name_dialog(project)
+            else:
+                st.markdown('<div class="co-project-name">'+escape(project['title'])+'</div>', unsafe_allow_html=True)
+            st.markdown('<div class="co-project-subtitle">'+
+                escape(project.get('location') or 'Local a definir')+
+                ' &nbsp; · &nbsp; '+escape(project.get('client_name') or 'Empresa não informada')+
+                ' &nbsp; · &nbsp; Previsão '+escape(pretty_date(project.get('target_date')))+
+                '</div>', unsafe_allow_html=True)
 
 
 def show_new_project():
@@ -569,29 +612,6 @@ def comments(project_id,task,team,can_edit):
         except Exception as exc:fail(exc)
 
 
-def project_name_settings(project, can_edit):
-    """Renomeia o empreendimento ativo no cronograma sem recriar seus registros."""
-    if not can_edit:
-        return
-    with st.expander('✏️ Alterar nome do empreendimento', expanded=False):
-        st.caption('O nome será atualizado no cabeçalho e na lista Empreendimento ativo para todos os usuários. O cronograma e os anexos serão preservados.')
-        with st.form('rename_project_' + project['id']):
-            new_name = st.text_input('Nome do empreendimento', value=project['title'], max_chars=180)
-            save_name = st.form_submit_button('Salvar novo nome', type='primary')
-        if save_name:
-            try:
-                saved = rename_project(current_client(), project['id'], new_name)
-                if saved['title'] == project['title']:
-                    st.info('O nome permanece o mesmo.')
-                else:
-                    st.success('Nome do empreendimento atualizado com sucesso.')
-                    st.rerun()
-            except (ValueError, PermissionError) as exc:
-                st.warning(str(exc))
-            except Exception as exc:
-                fail(exc, 'Não foi possível renomear o empreendimento')
-
-
 def execution_schedule(stages,tasks):
     st.subheader('Planejamento físico · Gantt')
     stage_names={s['id']:s['name'] for s in stages}
@@ -742,7 +762,7 @@ def run():
             +icon('building','#79dfd4',34)+'<div><div style="font-size:1.25rem;font-weight:800">CronogramaObras</div>'
             '<div style="font-size:.73rem;color:#a4c5d0">Cloud · Gestão de empreendimentos</div></div></div>',
             unsafe_allow_html=True)
-        st.caption('Versão 0.2.1 · Renomear empreendimento · KML 0.1.9')
+        st.caption('Versão 0.2.2 · Renomear no cabeçalho · KML 0.1.9')
         st.caption('Perfil: '+{'admin':'Administrador','standard':'Padrão','viewer':'Visualizador'}[myrole])
         if st.button('Sair da conta',use_container_width=True):
             try:current_client().auth.sign_out()
@@ -803,7 +823,9 @@ def run():
         return
     can_edit=myrole in ('admin','standard')
     is_admin=myrole=='admin'
-    top_banner(project)
+    top_banner(project, can_edit=can_edit)
+    if st.session_state.get('project_rename_notice'):
+        st.success('Nome atualizado: ' + str(st.session_state.pop('project_rename_notice')))
     if page=='Dashboard':dashboard(project,stages,tasks,entries,docs)
     elif page=='Etapas':
         try:
@@ -813,9 +835,7 @@ def run():
         except Exception as exc:
             fail(exc,'Verifique se a atualização das tabelas técnicas foi aplicada no Supabase')
     elif page=='Quadro de tarefas':kanban(project_id,stages,tasks,docs,can_edit,team,is_admin)
-    elif page=='Cronograma':
-        project_name_settings(project, can_edit)
-        execution_schedule(stages,tasks)
+    elif page=='Cronograma':execution_schedule(stages,tasks)
     elif page=='Financeiro':finance_dashboard(tasks,entries)
     elif page=='Documentos':all_documents(project_id,stages,tasks,docs)
     elif page=='Equipe':team_management(myrole,team)
