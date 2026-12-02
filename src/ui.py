@@ -34,7 +34,26 @@ def metric_card(label, value, kind='chart', note='', tone='teal'):
 CSS = """
 <style>
 :root{--co-ink:#143143;--co-teal:#087F80;--co-soft:#e8f6f4;--co-border:#dce8ed;}
-.block-container{padding-top:1.25rem!important;max-width:1620px!important;padding-bottom:3rem!important;}
+/* Remover a barra nativa do Streamlit (Share, estrela, GitHub e menu),
+   sem ocultar o lápis de edição que pertence ao cabeçalho do empreendimento. */
+[data-testid="stToolbar"],
+[data-testid="stDecoration"],
+[data-testid="stMainMenu"],
+#MainMenu { display:none!important; }
+header[data-testid="stHeader"] {
+  height:0!important;
+  min-height:0!important;
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+/* Sem a barra, o conteúdo começa próximo ao topo sem ficar cortado. */
+.block-container{
+  padding-top:1.125rem!important;
+  max-width:1620px!important;
+  padding-bottom:3rem!important;
+}
+
 [data-testid="stAppViewContainer"]{background:linear-gradient(165deg,#f4f8fa 0%,#eef5f6 100%);}
 [data-testid="stSidebar"]{background:#102935!important;border-right:1px solid #244353!important;}
 [data-testid="stSidebar"] *{color:#eaf5f7!important;}
